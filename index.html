@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sudoku Puzzle</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap');
+
+        :root {
+            --dark-blue: #1b263b;
+            --purple: #415a77;
+            --light-purple: #778da9;
+            --off-white: #e0e1dd;
+            --gradient-start: #2c3e50;
+            --gradient-end: #4a5d7c;
+            --accent-color: #00bcd4;
+            --error-color: #e74c3c;
+            --success-color: #2ecc71;
+            --hint-color: #f39c12;
+        }
+
+        body {
+            font-family: 'Roboto', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            min-height: 100vh;
+            background: radial-gradient(circle, var(--gradient-end) 0%, var(--gradient-start) 100%);
+            color: var(--off-white);
+            margin: 0;
+            padding: 20px;
+            overflow-x: hidden;
+            text-align: center;
+        }
+        
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            max-width: 90%;
+            width: 500px;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 20px;
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            animation: fadeIn 1s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 {
+            font-size: 2em;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 5px rgba(0, 0, 0, 0.4);
+        }
+
+        .sudoku-grid {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            grid-template-rows: repeat(9, 1fr);
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            border: 4px solid var(--dark-blue);
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .sudoku-cell {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: clamp(1em, 5vw, 2em);
+            font-weight: bold;
+            color: var(--off-white);
+            background-color: var(--purple);
+            border: 1px solid rgba(0, 0, 0, 0.2);
+            transition: background-color 0.2s ease-in-out, transform 0.1s;
+        }
+        
+        .sudoku-cell:nth-child(3n) { border-right: 3px solid var(--dark-blue); }
+        .sudoku-cell:nth-child(9n) { border-right: 1px solid rgba(0, 0, 0, 0.2); }
+        .sudoku-cell:nth-child(27n) { border-bottom: 3px solid var(--dark-blue); }
+        .sudoku-cell:nth-child(81n) { border-bottom: 1px solid rgba(0, 0, 0, 0.2); }
+
+        .sudoku-cell.clue {
+            color: var(--accent-color);
+            background-color: var(--dark-blue);
+        }
+
+        .sudoku-cell.selected {
+            background-color: var(--light-purple);
+            transform: scale(1.05);
+            box-shadow: 0 0 15px var(--accent-color);
+            z-index: 1;
+        }
+        
+        .sudoku-cell.hinted {
+            background-color: var(--hint-color);
+            transform: scale(1.1);
+            animation: hintFlash 1s ease-in-out forwards;
+        }
+
+        @keyframes hintFlash {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); background-color: var(--hint-color); }
+            100% { transform: scale(1); background-color: var(--light-purple); }
+        }
+
+        .number-container {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            margin-top: 20px;
+        }
+        
+        .btn {
+            background: linear-gradient(45deg, var(--light-purple), var(--purple));
+            color: var(--off-white);
+            border: none;
+            border-radius: 10px;
+            padding: 15px 0;
+            margin: 5px;
+            font-size: 1.2em;
+            font-weight: bold;
+            flex-grow: 1;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            text-transform: uppercase;
+        }
+        
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+            box-shadow: 2px 2px 10px rgba(0, 0, 0, 0.2);
+        }
+        
+        .number-btn {
+            flex-basis: 10%;
+        }
+
+        .clear-btn {
+            background: linear-gradient(45deg, #d35400, #e67e22);
+        }
+
+        #status-message {
+            margin-top: 20px;
+            font-size: 1.2em;
+            font-weight: bold;
+            padding: 10px;
+            border-radius: 10px;
+            display: none;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+            min-height: 50px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        #status-message.show {
+            display: flex;
+            opacity: 1;
+        }
+
+        #status-message.success {
+            background-color: var(--success-color);
+            color: white;
+        }
+
+        #status-message.error {
+            background-color: var(--error-color);
+            color: white;
+        }
+
+        .control-panel {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            margin-top: 20px;
+        }
+        
+        .control-panel .btn {
+            background: var(--accent-color);
+            flex-basis: 30%;
+            padding: 10px;
+        }
+        
+        .control-panel .btn.new-game {
+            background: linear-gradient(45deg, #008080, #00b3b3);
+        }
+
+        .control-panel .btn.solve {
+            background: linear-gradient(45deg, #005f73, #008c99);
+        }
+        
+        .control-panel .btn.hint {
+            background: linear-gradient(45deg, #e67e22, #f1c40f);
+        }
+        
+        @media (max-width: 480px) {
+            h1 {
+                font-size: 1.5em;
+            }
+            .container {
+                padding: 10px;
+                border-radius: 15px;
+            }
+            .sudoku-cell {
+                font-size: clamp(0.8em, 4vw, 1.5em);
+            }
+            .btn {
+                font-size: 1em;
+                padding: 10px 0;
+            }
+            .number-container {
+                flex-wrap: wrap;
+            }
+            .number-btn {
+                flex-basis: 25%;
+                margin: 2px;
+            }
+            .clear-btn {
+                flex-basis: 100%;
+            }
+            .control-panel .btn {
+                flex-basis: 30%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Sudoku Puzzle</h1>
+        <div id="sudoku-grid" class="sudoku-grid"></div>
+        <div id="number-container" class="number-container">
+            <!-- Number buttons will be generated here by JS -->
+        </div>
+        <div id="status-message" class="status-message"></div>
+        <div class="control-panel">
+            <button id="new-game-btn" class="btn new-game">New Game</button>
+            <button id="hint-btn" class="btn hint">Idea ✨</button>
+            <button id="solve-btn" class="btn solve">Solve</button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- Game State Variables ---
+            const gridElement = document.getElementById('sudoku-grid');
+            const numberContainer = document.getElementById('number-container');
+            const statusMessage = document.getElementById('status-message');
+            const newGameBtn = document.getElementById('new-game-btn');
+            const hintBtn = document.getElementById('hint-btn');
+            const solveBtn = document.getElementById('solve-btn');
+
+            let selectedCell = null;
+            let board = [];
+            let solution = [];
+            
+            // --- Core Functions ---
+            
+            /**
+             * Initializes the game by generating a new puzzle and setting up the UI.
+             * गेम को नए पज़ल के साथ शुरू करता है और UI को सेट करता है।
+             */
+            function initGame() {
+                // Clear any existing grid and messages
+                gridElement.innerHTML = '';
+                numberContainer.innerHTML = '';
+                statusMessage.style.display = 'none';
+                statusMessage.classList.remove('show', 'success', 'error');
+                selectedCell = null;
+                
+                // Generate a new puzzle and its solution
+                // एक नया पज़ल और उसका सॉल्यूशन जनरेट करें
+                const newPuzzle = generateSudoku();
+                board = newPuzzle.board;
+                solution = newPuzzle.solution;
+                
+                // Build the Sudoku grid on the screen
+                // स्क्रीन पर सुडोकू ग्रिड बनाएं
+                for (let row = 0; row < 9; row++) {
+                    for (let col = 0; col < 9; col++) {
+                        const cell = document.createElement('div');
+                        cell.className = 'sudoku-cell';
+                        cell.dataset.row = row;
+                        cell.dataset.col = col;
+                        
+                        // Populate with initial numbers
+                        // शुरुआती नंबरों के साथ सेल को भरें
+                        if (board[row][col] !== 0) {
+                            cell.textContent = board[row][col];
+                            cell.classList.add('clue');
+                        }
+                        
+                        cell.addEventListener('click', handleCellClick);
+                        gridElement.appendChild(cell);
+                    }
+                }
+                
+                // Create number buttons 1-9
+                // नंबर बटन 1-9 बनाएं
+                for (let i = 1; i <= 9; i++) {
+                    const btn = document.createElement('button');
+                    btn.className = 'btn number-btn';
+                    btn.textContent = i;
+                    btn.addEventListener('click', () => handleNumberClick(i));
+                    numberContainer.appendChild(btn);
+                }
+                
+                // Create 'Clear' button
+                // 'Clear' बटन बनाएं
+                const clearBtn = document.createElement('button');
+                clearBtn.className = 'btn clear-btn';
+                clearBtn.textContent = 'Clear';
+                clearBtn.addEventListener('click', clearSelectedCell);
+                numberContainer.appendChild(clearBtn);
+            }
+            
+            /**
+             * Generates a solvable Sudoku puzzle and its solution.
+             * एक सॉल्वेबल सुडोकू पज़ल और उसका सॉल्यूशन जनरेट करता है।
+             * @returns {{board: number[][], solution: number[][]}} The generated puzzle and its solution.
+             */
+            function generateSudoku() {
+                // Generate a fully solved board using backtracking
+                // बैकट्रैकिंग का उपयोग करके एक पूरी तरह से हल किया गया बोर्ड जनरेट करें
+                const solvedBoard = Array.from({length: 9}, () => Array(9).fill(0));
+                solveBacktracking(solvedBoard);
+                
+                // Create the puzzle by removing numbers
+                // नंबर हटाकर पज़ल बनाएं
+                const puzzleBoard = solvedBoard.map(row => [...row]);
+                const cellsToRemove = 45; // Difficulty level (45 for medium)
+                let removedCount = 0;
+                
+                while (removedCount < cellsToRemove) {
+                    const row = Math.floor(Math.random() * 9);
+                    const col = Math.floor(Math.random() * 9);
+                    
+                    if (puzzleBoard[row][col] !== 0) {
+                        puzzleBoard[row][col] = 0;
+                        removedCount++;
+                    }
+                }
+                
+                return { board: puzzleBoard, solution: solvedBoard };
+            }
+            
+            /**
+             * Solves the board recursively using backtracking.
+             * बोर्ड को बैकट्रैकिंग का उपयोग करके रिकर्सिव रूप से हल करता है।
+             * @param {number[][]} currentBoard The board to solve.
+             * @returns {boolean} True if a solution is found, false otherwise.
+             */
+            function solveBacktracking(currentBoard) {
+                const emptyCell = findEmptyCell(currentBoard);
+                if (!emptyCell) {
+                    return true; // Puzzle is solved
+                }
+                
+                const [row, col] = emptyCell;
+                const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9].sort(() => Math.random() - 0.5); // Randomize numbers for unique puzzles
+                
+                for (const num of numbers) {
+                    if (isValidMove(currentBoard, row, col, num)) {
+                        currentBoard[row][col] = num;
+                        if (solveBacktracking(currentBoard)) {
+                            return true;
+                        }
+                        currentBoard[row][col] = 0; // Backtrack
+                    }
+                }
+                return false;
+            }
+            
+            /**
+             * Finds the first empty cell (value 0) on the board.
+             * बोर्ड पर पहला खाली सेल (वैल्यू 0) ढूंढता है।
+             * @param {number[][]} currentBoard The board to search.
+             * @returns {[number, number] | null} The coordinates or null if no empty cell.
+             */
+            function findEmptyCell(currentBoard) {
+                for (let row = 0; row < 9; row++) {
+                    for (let col = 0; col < 9; col++) {
+                        if (currentBoard[row][col] === 0) {
+                            return [row, col];
+                        }
+                    }
+                }
+                return null;
+            }
+            
+            /**
+             * Checks if a move is valid based on Sudoku rules.
+             * सुडोकू नियमों के आधार पर जांचता है कि क्या कोई चाल वैध है।
+             * @param {number[][]} currentBoard The board to check against.
+             * @param {number} row 
+             * @param {number} col 
+             * @param {number} num 
+             * @returns {boolean}
+             */
+            function isValidMove(currentBoard, row, col, num) {
+                // Check row
+                for (let i = 0; i < 9; i++) {
+                    if (currentBoard[row][i] === num) return false;
+                }
+
+                // Check column
+                for (let i = 0; i < 9; i++) {
+                    if (currentBoard[i][col] === num) return false;
+                }
+
+                // Check 3x3 box
+                const startRow = Math.floor(row / 3) * 3;
+                const startCol = Math.floor(col / 3) * 3;
+                for (let i = 0; i < 3; i++) {
+                    for (let j = 0; j < 3; j++) {
+                        if (currentBoard[startRow + i][startCol + j] === num) {
+                            return false;
+                        }
+                    }
+                }
+                return true;
+            }
+
+            /**
+             * Handles the click event on a Sudoku cell.
+             * सुडोकू सेल पर क्लिक इवेंट को संभालता है।
+             */
+            function handleCellClick(event) {
+                document.querySelectorAll('.sudoku-cell').forEach(cell => {
+                    cell.classList.remove('selected');
+                });
+                const cell = event.target;
+                if (!cell.classList.contains('clue')) {
+                    cell.classList.add('selected');
+                    selectedCell = cell;
+                } else {
+                    selectedCell = null;
+                }
+                showMessage('');
+            }
+
+            /**
+             * Handles the click event on a number button.
+             * नंबर बटन पर क्लिक इवेंट को संभालता है।
+             */
+            function handleNumberClick(num) {
+                if (!selectedCell) {
+                    showMessage('Please select a cell first.', 'error');
+                    return;
+                }
+
+                const row = parseInt(selectedCell.dataset.row);
+                const col = parseInt(selectedCell.dataset.col);
+                
+                // Update the board and UI if the move is valid
+                // अगर चाल वैध है तो बोर्ड और UI को अपडेट करें
+                if (solution[row][col] === num) {
+                    selectedCell.textContent = num;
+                    board[row][col] = num;
+                    checkWinCondition();
+                    showMessage('');
+                } else {
+                    showMessage('Wrong number! Try again.', 'error');
+                }
+            }
+
+            /**
+             * Clears the value of the selected cell.
+             * चयनित सेल का मान साफ करता है।
+             */
+            function clearSelectedCell() {
+                if (selectedCell && !selectedCell.classList.contains('clue')) {
+                    selectedCell.textContent = '';
+                    const row = parseInt(selectedCell.dataset.row);
+                    const col = parseInt(selectedCell.dataset.col);
+                    board[row][col] = 0;
+                    showMessage('');
+                }
+            }
+            
+            /**
+             * Provides a logical hint using the Gemini API.
+             * Gemini API का उपयोग करके एक तार्किक संकेत देता है।
+             */
+            async function giveHint() {
+                const emptyCell = findEmptyCell(board);
+                if (!emptyCell) {
+                    showMessage('The puzzle is already solved!', 'success');
+                    return;
+                }
+
+                const [row, col] = emptyCell;
+                
+                // Show a loading message
+                // लोडिंग संदेश दिखाएं
+                showMessage('Thinking...', 'success');
+
+                // Prepare the prompt for the LLM
+                // LLM के लिए प्रॉम्प्ट तैयार करें
+                const boardString = board.map(row => row.join('')).join('\n');
+                const prompt = `You are an expert Sudoku tutor. Analyze the current Sudoku puzzle state below and provide a clear, one-sentence hint. Do not provide the final answer, only a logical step on how to think about the puzzle. Use Hindi (Latin) language. Do not explain the rules of Sudoku.
+                
+                Current board state:
+                ${boardString}
+                
+                Hint:`;
+
+                let chatHistory = [];
+                chatHistory.push({ role: "user", parts: [{ text: prompt }] });
+                const payload = { contents: chatHistory };
+                const apiKey = ""
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+                let responseText = '';
+                let retryCount = 0;
+                const maxRetries = 3;
+                let delay = 1000;
+
+                while (retryCount < maxRetries) {
+                    try {
+                        const response = await fetch(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+
+                        if (response.status === 429) {
+                            // Exponential backoff
+                            await new Promise(res => setTimeout(res, delay));
+                            delay *= 2;
+                            retryCount++;
+                            continue;
+                        }
+
+                        const result = await response.json();
+                        if (result.candidates && result.candidates.length > 0 && result.candidates[0].content && result.candidates[0].content.parts && result.candidates[0].content.parts.length > 0) {
+                            responseText = result.candidates[0].content.parts[0].text;
+                            break;
+                        } else {
+                            responseText = 'Could not get a hint. Please try again.';
+                            break;
+                        }
+                    } catch (e) {
+                        responseText = 'There was an error getting the hint. Please try again.';
+                        break;
+                    }
+                }
+                
+                if (responseText) {
+                    showMessage(responseText, 'success');
+                } else {
+                    showMessage('Could not get a hint. Please try again later.', 'error');
+                }
+            }
+
+            /**
+             * Checks if the user has completed the puzzle correctly.
+             * जांचता है कि क्या उपयोगकर्ता ने पज़ल को सही ढंग से पूरा किया है।
+             */
+            function checkWinCondition() {
+                for(let r = 0; r < 9; r++) {
+                    for(let c = 0; c < 9; c++) {
+                        if (board[r][c] !== solution[r][c]) {
+                            return; // Not yet solved
+                        }
+                    }
+                }
+                showMessage('Congratulations! You solved the puzzle!', 'success');
+            }
+            
+            /**
+             * Displays a message to the user.
+             * उपयोगकर्ता को एक संदेश दिखाता है।
+             * @param {string} message 
+             * @param {string} type 
+             */
+            function showMessage(message, type = '') {
+                statusMessage.textContent = message;
+                statusMessage.className = 'status-message';
+                if (message) {
+                    statusMessage.classList.add('show');
+                    if (type) {
+                        statusMessage.classList.add(type);
+                    }
+                }
+            }
+            
+            /**
+             * Fills the board with the complete solution.
+             * बोर्ड को पूरे सॉल्यूशन से भरता है।
+             */
+            function solvePuzzle() {
+                board = solution.map(row => [...row]);
+                const cells = document.querySelectorAll('.sudoku-cell');
+                cells.forEach(cell => {
+                    const row = parseInt(cell.dataset.row);
+                    const col = parseInt(cell.dataset.col);
+                    cell.textContent = board[row][col];
+                    cell.classList.remove('selected', 'clue');
+                    cell.classList.add('clue'); // Mark all as clues now
+                });
+                selectedCell = null;
+                showMessage('Puzzle solved!', 'success');
+            }
+
+            // --- Event Listeners for Control Buttons ---
+            newGameBtn.addEventListener('click', initGame);
+            hintBtn.addEventListener('click', giveHint); // Corrected this line
+            solveBtn.addEventListener('click', solvePuzzle);
+            
+            // --- Initial Game Setup ---
+            initGame();
+        });
+    </script>
+</body>
+</html>
